@@ -2,7 +2,7 @@
 - src: https://github.com/onaio/ansible-django.git
   name: onaio.django
   scm: git
-  version: fix/python-ppa-key-idempotence
+  version: bb7be5f56a5dc9f24f7bd0a1b9ad543125150e84
 
 - src: https://github.com/onaio/ansible-ssl-certificate.git
   name: onaio.ssl-certificate
