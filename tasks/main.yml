@@ -1,12 +1,21 @@
 ---
-- name: Keep the system and Java CA certificate stores up to date
+- name: Keep the system CA certificate store at the latest release  # noqa package-latest
   become: true
-  apt:
-    name:
-      - ca-certificates
-      - ca-certificates-java
+  ansible.builtin.apt:
+    name: ca-certificates
     state: latest
+    only_upgrade: false
     update_cache: true
+    cache_valid_time: 600
+  tags:
+    - install
+    - java
+
+- name: Install the Java CA certificate store
+  become: true
+  ansible.builtin.apt:
+    name: ca-certificates-java
+    state: present
   tags:
     - install
     - java
