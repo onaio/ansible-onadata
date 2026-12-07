@@ -36,3 +36,22 @@ def test_versioned_release_marker(host):
     marker = host.file("/home/onadata/app/.deployed_version")
     assert marker.exists
     assert len(marker.content_string.strip()) == 40
+
+
+def test_venv_uses_requested_python(host):
+    venv_python = host.run("/home/onadata/.virtualenvs/onadata/bin/python --version")
+    assert venv_python.rc == 0
+    assert venv_python.stdout.strip().startswith("Python 3.13.")
+
+
+def test_app_answers_http(host):
+    status = host.run(
+        "/home/onadata/.virtualenvs/onadata/bin/python -c "
+        "\"import urllib.request, urllib.error\n"
+        "try:\n"
+        "    print(urllib.request.urlopen('http://localhost:9000/status', timeout=30).status)\n"
+        "except urllib.error.HTTPError as e:\n"
+        "    print(e.code)\""
+    )
+    assert status.rc == 0, status.stderr
+    assert 200 <= int(status.stdout.strip()) < 500, status.stdout
