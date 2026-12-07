@@ -14,7 +14,7 @@ onadata_system_wide_dependencies:
   - libssl-dev
   - libpq-dev
   - gfortran
-  - libatlas-base-dev
+  - "{{ 'libopenblas-dev' if ansible_distribution_version is version('26.04', '>=') else 'libatlas-base-dev' }}"
   - libjpeg-dev
   - libxml2-dev
   - libxslt1-dev
@@ -39,12 +39,9 @@ onadata_pip_packages:
   - django-redis
   - numpy
   - django-db-readonly
-onadata_python_packages:
-  - "{{ onadata_python_version }}"
-  - "{{ onadata_python_version }}-dev"
-  - python3-pip
-  - python-celery-common
-  - python3-sphinx
+onadata_python_packages: >-
+  {{ [onadata_python_version, onadata_python_version ~ '-dev', 'python3-pip', 'python3-sphinx']
+     + ([] if ansible_distribution_version is version('26.04', '>=') else ['python-celery-common']) }}
 onadata_setuptools_version:
 onadata_dependency_pip_packages:
   - "pip>=24.0"
