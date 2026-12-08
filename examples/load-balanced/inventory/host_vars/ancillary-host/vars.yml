@@ -3,7 +3,7 @@ ansible_user: "ubuntu"
 ansible_host: "{{ example_ancillary_ssh_host }}"
 
 # RabbitMQ
-rabbitmq_node_name: "rabbit@{{ ansible_hostname }}"
+rabbitmq_node_name: "rabbit@{{ ansible_facts['hostname'] }}"
 
 # Monit
 monit_scripts:
