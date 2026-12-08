@@ -23,6 +23,17 @@ See [defaults/main.yml](./defaults/main.yml) for the full list. The main ones:
   - `onadata_version` (default `v5.31.9`): the onadata git tag or branch to deploy
   - `onadata_python_source_version` (default `3.13`): the Python version for the virtualenv
   - `onadata_java_version` (default `11`): the OpenJDK JRE version to install
+  - `onadata_oidc_provider_enabled` (default `false`): make Ona Data its own OpenID
+    Connect provider. Needs `onadata_oidc_rsa_private_key` (PEM, keep it in a vault)
+    and `onadata_oidc_iss_endpoint` (for example `https://api.example.org/o`).
+    Configure the ona-oidc clients with `onadata_enable_oidc` and
+    `onadata_openid_auth_servers`. `email_verified` is true only for users whose
+    profile has `is_email_verified`
+  - `onadata_auth_branding` (default `{}`): sign-in page name, logo and colours per
+    request host, for a custom template (`onadata_enable_custom_templates`) that reads
+    `AUTH_BRANDING`
+  - `onadata_auth_template_context` (default `{}`): extra variables for every
+    template context, such as the login URL the custom template links back to
 
 Dependencies
 ------------

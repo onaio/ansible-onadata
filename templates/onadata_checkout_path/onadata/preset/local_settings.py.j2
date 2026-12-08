@@ -633,6 +633,154 @@ OPENID_CONNECT_AUTH_SERVERS = {
 }
 {% endif %}
 
+{% if onadata_oidc_provider_enabled %}
+# -----------------------------------------------------------------------------------
+# OnaData as its own OpenID Connect provider
+# -----------------------------------------------------------------------------------
+import functools
+
+OAUTH2_PROVIDER['SCOPES'].update({
+    'openid': 'OpenID Connect scope',
+    'profile': 'Standard profile claims',
+    'email': 'Email and email_verified claims',
+})
+OAUTH2_PROVIDER['OIDC_ENABLED'] = True
+OAUTH2_PROVIDER['OIDC_RP_INITIATED_LOGOUT_ENABLED'] = True
+OAUTH2_PROVIDER['OIDC_RP_INITIATED_LOGOUT_ALWAYS_PROMPT'] = False
+OAUTH2_PROVIDER['OIDC_RP_INITIATED_LOGOUT_DELETE_TOKENS'] = False
+OAUTH2_PROVIDER['OIDC_RSA_PRIVATE_KEY'] = {{ onadata_oidc_rsa_private_key | to_json }}
+OAUTH2_PROVIDER['OIDC_ISS_ENDPOINT'] = {{ onadata_oidc_iss_endpoint | to_json }}
+
+
+def _oidc_email_verified(user):
+    profile = getattr(user, 'profile', None)
+    metadata = getattr(profile, 'metadata', None) or {}
+    return bool(user.email) and metadata.get('is_email_verified') is True
+
+
+def _oidc_standard_claims(user):
+    return {
+        'preferred_username': user.username,
+        'email': user.email or '',
+        'email_verified': _oidc_email_verified(user),
+        'given_name': user.first_name or '',
+        'family_name': user.last_name or '',
+        'name': f"{user.first_name} {user.last_name}".strip() or user.username,
+    }
+
+
+# Import the validator lazily. An import of onadata.libs.authentication while
+# settings load touches the auth models before the app registry is ready.
+@functools.cache
+def _oidc_claims_validator():
+    from onadata.libs.authentication import MasterReplicaOAuth2Validator
+
+    class _OIDCClaimsValidator(MasterReplicaOAuth2Validator):
+        oidc_claim_scope = {
+            **MasterReplicaOAuth2Validator.oidc_claim_scope,
+            'preferred_username': 'profile',
+            'given_name': 'profile',
+            'family_name': 'profile',
+            'name': 'profile',
+            'email': 'email',
+            'email_verified': 'email',
+        }
+
+        def get_additional_claims(self, request):
+            base = super().get_additional_claims(request) or {}
+            user = getattr(request, 'user', None)
+            if user is None or not user.is_authenticated:
+                return base
+            return {**base, **_oidc_standard_claims(user)}
+
+    return _OIDCClaimsValidator
+
+
+def __getattr__(name):
+    if name != '_OIDCClaimsValidator':
+        raise AttributeError(name)
+    return _oidc_claims_validator()
+
+
+OAUTH2_PROVIDER['OAUTH2_VALIDATOR_CLASS'] = 'onadata.preset.local_settings._OIDCClaimsValidator'
+{% endif %}
+
+{% if onadata_auth_template_context %}
+import json as _json
+
+AUTH_TEMPLATE_CONTEXT = _json.loads({{ onadata_auth_template_context | to_json | to_json }})
+
+
+def _auth_template_context(_request):
+    return AUTH_TEMPLATE_CONTEXT
+
+
+TEMPLATES[0]['OPTIONS']['context_processors'].append(
+    'onadata.preset.local_settings._auth_template_context'
+)
+{% endif %}
+
+{% if onadata_auth_branding %}
+# Sign-in page look per request host. `logo` is a path under static/ or a
+# base64 image data: URI; `css_variables` must be colours or lengths.
+import json as _json
+import re as _re
+
+AUTH_BRANDING = {
+    _host.lower(): _branding
+    for _host, _branding in _json.loads({{ onadata_auth_branding | to_json | to_json }}).items()
+}
+
+_CSS_VARIABLE_NAME = _re.compile(r'[a-z][a-z-]*')
+_LOGO = _re.compile(
+    r'data:image/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+|(?!.*\.\.)[\w./-]+'
+)
+_CSS_VARIABLE_VALUE = _re.compile(
+    r'#[0-9a-fA-F]{3,8}|rgba?\([0-9.,%\s]+\)|[0-9.]+(px|rem|em|%)'
+)
+
+for _host, _branding in AUTH_BRANDING.items():
+    _logo = _branding.get('logo') or ''
+    if _logo and not (isinstance(_logo, str) and _LOGO.fullmatch(_logo)):
+        raise ValueError(
+            f"AUTH_BRANDING[{_host!r}] logo {_logo!r} is not a static path "
+            "or a base64 PNG, JPEG, GIF or WebP data URI"
+        )
+    for _name, _value in _branding.get('css_variables', {}).items():
+        if not (
+            isinstance(_name, str)
+            and isinstance(_value, str)
+            and _CSS_VARIABLE_NAME.fullmatch(_name)
+            and _CSS_VARIABLE_VALUE.fullmatch(_value)
+        ):
+            raise ValueError(
+                f"AUTH_BRANDING[{_host!r}] css_variables {_name!r}: "
+                f"{_value!r} is not a colour or length"
+            )
+
+
+def _auth_branding(request):
+    from django.http.request import split_domain_port
+    from django.templatetags.static import static
+
+    branding = AUTH_BRANDING.get(split_domain_port(request.get_host())[0])
+    if not branding:
+        return {}
+    logo = branding.get('logo') or ''
+    return {
+        'AUTH_BRANDING': {
+            'app_name': branding.get('app_name') or '',
+            'logo_url': logo if logo.startswith('data:') or not logo else static(logo),
+            'css_variables': list(branding.get('css_variables', {}).items()),
+        },
+    }
+
+
+TEMPLATES[0]['OPTIONS']['context_processors'].append(
+    'onadata.preset.local_settings._auth_branding'
+)
+{% endif %}
+
 # ODK Token Settings
 ODK_KEY_LIFETIME = {{ onadata_odk_key_lifetime }}
 ODK_TOKEN_LENGTH = {{ onadata_odk_token_length }}

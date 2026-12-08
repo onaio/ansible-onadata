@@ -298,6 +298,26 @@ onadata_mqtt_ca_cert: ""
 onadata_enable_oidc: false
 onadata_openid_auth_servers: {}
 
+# OnaData as its own OIDC provider (django-oauth-toolkit), for single sign-on
+# through ona-oidc. onadata_oidc_rsa_private_key is the PEM that signs ID
+# tokens; keep it in a vault. onadata_oidc_iss_endpoint is the issuer, for
+# example "https://api.example.org/o".
+onadata_oidc_provider_enabled: false
+onadata_oidc_rsa_private_key: ""
+onadata_oidc_iss_endpoint: ""
+
+# Sign-in page branding per request host, for a custom template that reads
+# AUTH_BRANDING. Example:
+#   onadata_auth_branding:
+#     api.example.org:
+#       app_name: Example
+#       logo: tenants/example/logo.png
+#       css_variables: {primary: "#682622", logo-height: "96px"}
+onadata_auth_branding: {}
+# Extra variables for every template context, for example the login URL that
+# the custom template links back to: {LOGIN_PAGE_URL: "https://example.org/login"}
+onadata_auth_template_context: {}
+
 onadata_openid_viewset_config:
   REDIRECT_AFTER_AUTH: "LOGIN_REDIRECT_URL"
   USE_SSO_COOKIE: "False"
