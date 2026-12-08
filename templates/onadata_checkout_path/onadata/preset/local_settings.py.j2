@@ -59,11 +59,6 @@ LOGIN_URL = '{{ onadata_login_url }}'
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 REST_FRAMEWORK = {
-    # Use hyperlinked styles by default.
-    # Only used if the `serializer_class` attribute is not set on a view.
-    'DEFAULT_MODEL_SERIALIZER_CLASS':
-    'rest_framework.serializers.HyperlinkedModelSerializer',
-
     # Use Django's standard `django.contrib.auth` permissions,
     # or allow read-only access for unauthenticated users.
     'DEFAULT_PERMISSION_CLASSES': (
@@ -118,9 +113,7 @@ CELERY_RESULT_BACKEND = "{{ onadata_celery_result_backend }}"
 {% if celery_task_time_limit is defined %}
 CELERYD_TIME_LIMIT = "{{ onadata_celery_task_time_limit }}"
 {% endif %}
-{% if celery_worker_max_tasks is defined %}
-CELERYD_MAX_TASKS_PER_CHILD = "{{ onadata_celery_worker_max_tasks }}"
-{% endif %}
+CELERY_WORKER_MAX_TASKS_PER_CHILD = {{ onadata_celery_worker_max_tasks | int }}
 
 {% if onadata_enable_custom_templates %}
 TEMPLATE_OVERRIDE_ROOT_DIR = '{{ onadata_codebase_path }}/onadata/libs/custom_template'
@@ -149,7 +142,6 @@ SERVER_EMAIL = DEFAULT_FROM_EMAIL
 {% if onadata_use_aws %}
 AWS_ACCESS_KEY_ID = '{{ onadata_aws_access_key }}'
 AWS_SECRET_ACCESS_KEY = '{{ onadata_aws_secret_key }}'
-DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
 AWS_STORAGE_BUCKET_NAME = '{{ onadata_s3_bucket }}'
 AWS_DEFAULT_ACL = 'private'
 AWS_S3_FILE_OVERWRITE = False
@@ -162,7 +154,6 @@ STORAGES = {
 {% endif %}
 
 {% if onadata_use_azure %}
-DEFAULT_FILE_STORAGE = 'storages.backends.azure_storage.AzureStorage'
 AZURE_ACCOUNT_NAME = '{{ onadata_azure_account_name }}'
 AZURE_ACCOUNT_KEY = '{{ onadata_azure_account_key }}'
 AZURE_CONTAINER = '{{ onadata_azure_container }}'
@@ -423,24 +414,26 @@ INSTALLED_APPS = ("connector",) + INSTALLED_APPS
 CUSTOM_MAIN_URLS.add('connector.urls')
 {% endif %}
 
-MIDDLEWARE = (
-    {% if onadata_pgsql_replicas | length > 0 %}
-    'multidb.middleware.PinningRouterMiddleware',
-    {% endif %}
-    'django.middleware.http.ConditionalGetMiddleware',
-    'django.middleware.common.CommonMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
-    'onadata.libs.utils.middleware.LocaleMiddlewareWithTweaks',
-    'django.middleware.csrf.CsrfViewMiddleware',
-    'corsheaders.middleware.CorsMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
-    'django.contrib.messages.middleware.MessageMiddleware',
-    'onadata.libs.utils.middleware.HTTPResponseNotAllowedMiddleware',
-    'onadata.libs.utils.middleware.OperationalErrorMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
-)
+# With CSRF_USE_SESSIONS, a request that CommonMiddleware rejects (a malformed
+# Host) needs request.session for its 400 page, or the 400 becomes a 500.
+_SESSION_MIDDLEWARE = 'django.contrib.sessions.middleware.SessionMiddleware'
+_COMMON_MIDDLEWARE = 'django.middleware.common.CommonMiddleware'
+if (
+    _SESSION_MIDDLEWARE in MIDDLEWARE
+    and _COMMON_MIDDLEWARE in MIDDLEWARE
+    and list(MIDDLEWARE).index(_SESSION_MIDDLEWARE) > list(MIDDLEWARE).index(_COMMON_MIDDLEWARE)
+):
+    _rest = tuple(m for m in MIDDLEWARE if m != _SESSION_MIDDLEWARE)
+    _at = _rest.index(_COMMON_MIDDLEWARE)
+    MIDDLEWARE = _rest[:_at] + (_SESSION_MIDDLEWARE,) + _rest[_at:]
+
+{% if onadata_pgsql_replicas | length > 0 %}
+if 'multidb.middleware.PinningRouterMiddleware' not in MIDDLEWARE:
+    MIDDLEWARE = tuple(MIDDLEWARE) + ('multidb.middleware.PinningRouterMiddleware',)
+{% endif %}
 
 X_FRAME_OPTIONS = 'DENY'
+SECURE_CROSS_ORIGIN_OPENER_POLICY = {{ onadata_secure_cross_origin_opener_policy | to_json | replace('null', 'None') }}
 
 {% if onadata_sentry_dsn | length > 0 %}
 import sentry_sdk
@@ -453,10 +446,6 @@ sentry_sdk.init(
     release='{{ onadata_version }}',
     environment='{{ onadata_s3_bucket }}'
 )
-RAVEN_CONFIG = {
-    'dsn': '{{ onadata_sentry_dsn }}',
-    'release': '{{ onadata_version }}',
-}
 
 LOGGING = {
     'version': 1,
@@ -662,47 +651,106 @@ CSV_FILESIZE_IMPORT_ASYNC_THRESHOLD = {{ onadata_csv_filesize_import_async_thres
 {% endif %}
 
 try:
-    CSP_IMG_SRC += [
-        "'self'",
-        'data:',
-        {% for img_src in onadata_csp_img_src %}
-        {{ img_src }},
-        {% endfor %}
-    ]
-    CSP_SCRIPT_SRC += [
-        {% for script_src in onadata_csp_script_src %}
-        {{ script_src }},
-        {% endfor %}
-    ]
-    CSP_STYLE_SRC += [
-        {% for style_src in onadata_csp_style_src %}
-        {{ style_src }},
-        {% endfor %}
-        "'sha256-G3Xm3ZS21FJH+2uN2TQz2S2fm1GRbOTSg2Qr3MisSEg='",
-        "'sha256-71Gb4W6A/s78onLpjMXIIFjXMB7YFIRd5Z1NKJ+UwHY='",
-        "'sha256-52i34Zg+qg4/kTYjnNHEmW8jhzGRxjt77FX9aveiXqw='",
-    ]
-    CSP_FRAME_SRC += [
-        {% for frame_src in onadata_csp_frame_src %}
-        {{ frame_src }},
-        {% endfor %}
-    ]
-    CSP_FONT_SRC += [
-        {% for font_src in onadata_csp_font_src %}
-        {{ font_src }},
-        {% endfor %}
-    ]
-    CSP_CONNECT_SRC += [
-        {% for connect_src in onadata_csp_connect_src %}
-        {{ connect_src }},
-        {% endfor %}
-    ]
-    MIDDLEWARE = ('csp.middleware.CSPMiddleware',) + MIDDLEWARE
-except NameError:
-    # may be running a version of onadata that has yet to get the csp-django headers integrated.
-    pass
+    from csp.constants import NONCE, SELF
+except ImportError:
+    # django-csp < 4 reads the CSP_* settings the app defines
+    try:
+        CSP_IMG_SRC += [
+            "'self'",
+            'data:',
+            {% for img_src in onadata_csp_img_src %}
+            {{ img_src }},
+            {% endfor %}
+        ]
+        CSP_SCRIPT_SRC += [
+            {% for script_src in onadata_csp_script_src %}
+            {{ script_src }},
+            {% endfor %}
+        ]
+        CSP_STYLE_SRC += [
+            {% for style_src in onadata_csp_style_src %}
+            {{ style_src }},
+            {% endfor %}
+            "'sha256-G3Xm3ZS21FJH+2uN2TQz2S2fm1GRbOTSg2Qr3MisSEg='",
+            "'sha256-71Gb4W6A/s78onLpjMXIIFjXMB7YFIRd5Z1NKJ+UwHY='",
+            "'sha256-52i34Zg+qg4/kTYjnNHEmW8jhzGRxjt77FX9aveiXqw='",
+        ]
+        CSP_FRAME_SRC += [
+            {% for frame_src in onadata_csp_frame_src %}
+            {{ frame_src }},
+            {% endfor %}
+        ]
+        CSP_FONT_SRC += [
+            {% for font_src in onadata_csp_font_src %}
+            {{ font_src }},
+            {% endfor %}
+        ]
+        CSP_CONNECT_SRC += [
+            {% for connect_src in onadata_csp_connect_src %}
+            {{ connect_src }},
+            {% endfor %}
+        ]
+        if 'csp.middleware.CSPMiddleware' not in MIDDLEWARE:
+            MIDDLEWARE = tuple(MIDDLEWARE) + ('csp.middleware.CSPMiddleware',)
+    except NameError:
+        # Older onadata releases do not define the CSP_* settings.
+        pass
+else:
+    _CSP_POLICY = {
+        'DIRECTIVES': {
+            'default-src': [SELF],
+            'img-src': [
+                SELF,
+                'data:',
+                {% for src in onadata_csp_img_src %}
+                {{ src }},
+                {% endfor %}
+            ],
+            'script-src': [
+                SELF,
+                NONCE,
+                {% for src in onadata_csp_script_src %}
+                {{ src }},
+                {% endfor %}
+            ],
+            'style-src': [
+                SELF,
+                NONCE,
+                {% for src in onadata_csp_style_src %}
+                {{ src }},
+                {% endfor %}
+                "'sha256-G3Xm3ZS21FJH+2uN2TQz2S2fm1GRbOTSg2Qr3MisSEg='",
+                "'sha256-71Gb4W6A/s78onLpjMXIIFjXMB7YFIRd5Z1NKJ+UwHY='",
+                "'sha256-52i34Zg+qg4/kTYjnNHEmW8jhzGRxjt77FX9aveiXqw='",
+            ],
+            'frame-src': [
+                SELF,
+                {% for src in onadata_csp_frame_src %}
+                {{ src }},
+                {% endfor %}
+            ],
+            'font-src': [
+                SELF,
+                {% for src in onadata_csp_font_src %}
+                {{ src }},
+                {% endfor %}
+            ],
+            'connect-src': [
+                SELF,
+                {% for src in onadata_csp_connect_src %}
+                {{ src }},
+                {% endfor %}
+            ],
+        },
+    }
+{% if onadata_csp_enforce | bool %}
+    CONTENT_SECURITY_POLICY = _CSP_POLICY
+{% else %}
+    CONTENT_SECURITY_POLICY_REPORT_ONLY = _CSP_POLICY
+{% endif %}
+    if 'csp.middleware.CSPMiddleware' not in MIDDLEWARE:
+        MIDDLEWARE = tuple(MIDDLEWARE) + ('csp.middleware.CSPMiddleware',)
 
-CSRF_COOKIE_SECURE = {{ onadata_csp_cookie_secure }}
 CSRF_COOKIE_SAMESITE = "{{ onadata_csrf_cookie_samesite }}"
 CSRF_COOKIE_SECURE = {{ onadata_crf_cookie_secure }}
 CSRF_USE_SESSIONS = {{ onadata_crf_use_sessions }}

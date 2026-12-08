@@ -333,16 +333,21 @@ onadata_template_uses_managed_key: >-
   {{ not onadata_unmanaged_git_key
      and not onadata_custom_template_git_url.startswith('https://')
      and (onadata_git_key_content is not none or onadata_git_key_ssh_file is not none) }}
-onadata_csp_cookie_secure: true
 onadata_csp_img_src: []
 onadata_csp_script_src: []
 onadata_csp_style_src: []
 onadata_csp_frame_src: []
 onadata_csp_font_src: []
 onadata_csp_connect_src: []
+# Send the policy as Content-Security-Policy instead of the report-only header
+onadata_csp_enforce: false
 onadata_csrf_cookie_samesite: "Strict"
 onadata_crf_cookie_secure: true
-onadata_crf_use_sessions: true
+# The app's JavaScript reads the CSRF token from the csrftoken cookie
+onadata_crf_use_sessions: false
+# Set to "same-origin" to send Cross-Origin-Opener-Policy. This breaks
+# cross-origin popups that use window.opener.
+onadata_secure_cross_origin_opener_policy: ~
 onadata_session_cookie_secure: true
 onadata_session_cookie_samesite: "Strict"
 
