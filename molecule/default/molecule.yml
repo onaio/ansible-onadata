@@ -16,8 +16,15 @@ platforms:
       LANG: "C.UTF-8"
 provisioner:
   name: ansible
+  inventory:
+    host_vars:
+      instance:
+        # Discovery picks a versioned python3.x, which has no system apt bindings.
+        ansible_python_interpreter: /usr/bin/python3
   playbooks:
     converge: converge.yml
+    prepare: prepare.yml
+    side_effect: side_effect.yml
 scenario:
   name: default
   test_sequence:
@@ -27,6 +34,7 @@ scenario:
     - create
     - prepare
     - converge
+    - idempotence
     - side_effect
     - verify
     - destroy

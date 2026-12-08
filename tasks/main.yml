@@ -1,11 +1,106 @@
 ---
-- name: Install extras
-  include_tasks: install.yml
+- name: Read the existing virtualenv's Python version
+  ansible.builtin.command:
+    argv:
+      - "{{ onadata_venv_path }}/bin/python"
+      - -c
+      - import sys; print("%d.%d" % sys.version_info[:2])
+  register: onadata_venv_python
+  changed_when: false
+  failed_when: false
+  check_mode: false
   tags:
-    - install
+    - always
+
+- name: Flag a virtualenv built on a different Python
+  ansible.builtin.set_fact:
+    onadata_venv_python_mismatch: >-
+      {{ onadata_venv_python.rc | default(1) == 0
+         and onadata_python_version is search('python[0-9]+[.][0-9]+')
+         and onadata_venv_python.stdout | trim
+             != onadata_python_version | regex_search('[0-9]+[.][0-9]+') }}
+  tags:
+    - always
+
+# Real runs remove the managed git key on success and on failure.
+# Check runs never write it.
+- name: Deploy the application
+  block:
+    - name: Install Django
+      ansible.builtin.import_role:
+        name: onaio.django
+      vars:
+        django_system_user: "{{ onadata_system_user }}"
+        django_system_group: "{{ onadata_system_group }}"
+        django_service_name: "{{ onadata_service_name }}"
+        django_system_wide_dependencies: "{{ onadata_system_wide_dependencies }}"
+        django_python_version: "{{ onadata_python_version }}"
+        django_python_packages: "{{ onadata_python_packages  }}"
+        django_system_user_home: "{{ onadata_system_user_home }}"
+        django_codebase_path: "{{ onadata_codebase_path }}"
+        django_versioned_path: "{{ onadata_versioned_path }}"
+        django_checkout_path: "{{ onadata_checkout_path }}"
+        django_venv_path: "{{ onadata_venv_path }}"
+        django_log_path: "{{ onadata_log_path }}"
+        django_git_url: "{{ onadata_git_url }}"
+        django_git_version: "{{ onadata_version }}"
+        django_pip_packages: "{{ onadata_pip_packages }}"
+        django_pip_paths: "{{ onadata_pip_paths }}"
+        django_optional_git_packages: "{{ onadata_pip_git_packages }}"
+        django_recreate_virtual_env: "{{ onadata_recreate_virtual_env | bool or onadata_venv_python_mismatch | default(false) }}"
+        django_local_settings_path: "{{ onadata_local_settings_path }}"
+        django_settings_template_path: "{{ onadata_settings_template_path }}"
+        django_init_commands: []
+        django_static_path: "{{ onadata_static_path }}"
+        django_media_path: "{{ onadata_media_path }}"
+        django_media_path_mode: "{{ onadata_media_path_mode }}"
+        django_settings_module: "{{ onadata_settings_module }}"
+        django_wsgi_module: "{{ onadata_wsgi_module }}"
+        django_celery_app: "{{ onadata_celery_app }}"
+        django_celeryd_nodes: "{{ onadata_celeryd_nodes }}"
+        django_celeryd_opts: "{{ onadata_celeryd_opts }}"
+        django_enable_celery: "{{ onadata_enable_celery }}"
+        django_manage_services: "{{ onadata_manage_services }}"
+        django_python_apt_ppa: "{{ onadata_apt_python_ppa }}"
+        django_celerybeat_extra_env_vars: "{{ onadata_celerybeat_extra_env_vars }}"
+        django_celeryd_extra_env_vars: "{{ onadata_celeryd_extra_env_vars }}"
+        django_git_key_content: "{{ onadata_git_key_content }}"
+        django_git_key_ssh_file: "{{ onadata_git_key_ssh_file }}"
+        django_git_key_filename: "{{ onadata_git_key_filename }}"
+        django_wsgi_http: "{{ onadata_wsgi_http }}"
+        django_pid_socks_dir: "{{ onadata_pid_socks_dir }}"
+        django_pid_file: "{{ onadata_pid_file }}"
+        django_wsgi_socket: "{{ onadata_wsgi_socket }}"
+        django_remove_git_key: "{{ onadata_unmanaged_git_key }}"
+        django_setuptools_version: "{{ onadata_setuptools_version }}"
+        django_dependency_pip_packages: "{{ onadata_dependency_pip_packages }}"
+        django_wsgi_use_cheaper: "{{ onadata_wsgi_use_cheaper }}"
+        django_wsgi_cheaper_algo: "{{ onadata_wsgi_cheaper_algo }}"
+        django_wsgi_cheaper_min_workers: "{{ onadata_wsgi_cheaper_min_workers }}"
+        django_wsgi_cheaper_max_workers: "{{ onadata_wsgi_cheaper_max_workers }}"
+        django_wsgi_cheaper_spawn_rate: "{{ onadata_wsgi_cheaper_spawn_rate }}"
+        django_wsgi_cheaper_overload: "{{ onadata_wsgi_cheaper_overload }}"
+      environment: "{{ onadata_django_env }}"
+
+    - name: Install extras
+      ansible.builtin.include_tasks: install.yml
+      tags:
+        - install
+  always:
+    - name: Delete git key
+      ansible.builtin.file:
+        state: absent
+        path: "{{ onadata_system_user_home }}/.ssh/{{ onadata_git_key_filename }}"
+      become: true
+      become_user: "{{ onadata_system_user }}"
+      when:
+        - not ansible_check_mode
+        - not onadata_unmanaged_git_key
+      tags:
+        - always
 
 - name: Initialize the Django app
-  include_tasks: init.yml
+  ansible.builtin.include_tasks: init.yml
   when: onadata_run_init_commands
   tags:
     - init
