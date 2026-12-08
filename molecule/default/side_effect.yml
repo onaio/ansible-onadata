@@ -9,4 +9,4 @@
         state: present
       loop: [8, 21, 25]
       failed_when: false
-      when: ansible_distribution_release == 'resolute'
+      when: ansible_facts['distribution_release'] == 'resolute'

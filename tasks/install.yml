@@ -96,7 +96,7 @@
     chdir: "{{ onadata_codebase_path }}/docs"
     creates: "{{ onadata_codebase_path }}/docs/_build/html/index.html"
   environment:
-    PATH: "{{ onadata_venv_path }}/bin:{{ ansible_env.PATH }}"
+    PATH: "{{ onadata_venv_path }}/bin:{{ ansible_facts['env'].PATH }}"
 
 - name: Ensure /usr/lib64 exists
   become: true

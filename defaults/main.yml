@@ -14,7 +14,7 @@ onadata_system_wide_dependencies:
   - libssl-dev
   - libpq-dev
   - gfortran
-  - "{{ 'libopenblas-dev' if ansible_distribution_version is version('26.04', '>=') else 'libatlas-base-dev' }}"
+  - "{{ 'libopenblas-dev' if ansible_facts['distribution_version'] is version('26.04', '>=') else 'libatlas-base-dev' }}"
   - libjpeg-dev
   - libxml2-dev
   - libxslt1-dev
@@ -27,7 +27,7 @@ onadata_system_wide_dependencies:
   - libtool
 onadata_java_version: 11
 onadata_java_package: "openjdk-{{ onadata_java_version }}-jre-headless"
-onadata_java_arch: "{{ 'amd64' if ansible_architecture == 'x86_64' else 'arm64' }}"
+onadata_java_arch: "{{ 'amd64' if ansible_facts['architecture'] == 'x86_64' else 'arm64' }}"
 onadata_java_home: "/usr/lib/jvm/java-{{ onadata_java_version }}-openjdk-{{ onadata_java_arch }}"
 onadata_oauth2_pkce_required: false
 onadata_google_flow_scopes:
@@ -41,7 +41,7 @@ onadata_pip_packages:
   - django-db-readonly
 onadata_python_packages: >-
   {{ [onadata_python_version, onadata_python_version ~ '-dev', 'python3-pip', 'python3-sphinx']
-     + ([] if ansible_distribution_version is version('26.04', '>=') else ['python-celery-common']) }}
+     + ([] if ansible_facts['distribution_version'] is version('26.04', '>=') else ['python-celery-common']) }}
 onadata_setuptools_version:
 onadata_dependency_pip_packages:
   - "pip>=24.0"
@@ -67,7 +67,7 @@ onadata_custom_template_version: "master"
 onadata_service_name: "{{ onadata_system_user }}"
 onadata_codebase_path: "{{ onadata_system_user_home }}/app"
 onadata_versioned_path: "{{ onadata_codebase_path }}-versioned"
-onadata_checkout_path: "{{ onadata_versioned_path }}/{{ ansible_date_time['epoch'] }}"
+onadata_checkout_path: "{{ onadata_versioned_path }}/{{ ansible_facts['date_time']['epoch'] }}"
 onadata_venv_path: "{{ onadata_system_user_home }}/.virtualenvs/{{ onadata_service_name }}"
 onadata_log_path: "/var/log/{{ onadata_service_name }}"
 onadata_recreate_virtual_env: false
