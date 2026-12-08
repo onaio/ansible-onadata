@@ -1,0 +1,12 @@
+---
+- name: Side effect
+  hosts: all
+  become: true
+  tasks:
+    - name: Install the extra JREs ODK Validate is tested against
+      ansible.builtin.apt:
+        name: "openjdk-{{ item }}-jre-headless"
+        state: present
+      loop: [8, 21, 25]
+      failed_when: false
+      when: ansible_distribution_release == 'resolute'

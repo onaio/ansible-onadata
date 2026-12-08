@@ -1,0 +1,31 @@
+---
+- name: Prepare
+  hosts: all
+  become: true
+  tasks:
+    - name: Create the onadata user that owns the planted virtualenv
+      ansible.builtin.user:
+        name: onadata
+        shell: /bin/bash
+        create_home: true
+
+    - name: Create the virtualenv's bin directory
+      ansible.builtin.file:
+        path: /home/onadata/.virtualenvs/onadata/bin
+        state: directory
+        owner: onadata
+        group: onadata
+        mode: "0755"
+
+    - name: Plant a virtualenv built on an older Python
+      ansible.builtin.copy:
+        dest: "/home/onadata/.virtualenvs/onadata/{{ item.path }}"
+        content: "{{ item.content }}"
+        owner: onadata
+        group: onadata
+        mode: "0755"
+      loop:
+        - path: bin/python
+          content: "#!/bin/sh\necho 3.10\n"
+        - path: stale-marker
+          content: ""
