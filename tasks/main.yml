@@ -99,6 +99,25 @@
       tags:
         - always
 
+# Run this after onaio.django, which creates the owner of the certificate files.
+- name: Issue the MQTT client certificate
+  ansible.builtin.import_role:
+    name: onaio.ssl-certificate
+  vars:
+    certificate_authority_key: "{{ onadata_mqtt_ca_key }}"
+    certificate_authority_cert: "{{ onadata_mqtt_ca_cert }}"
+    certificates_directory: "{{ onadata_mqtt_tls_directory }}"
+    certificate_authority_key_filename: "{{ onadata_mqtt_ca_key_filename }}"
+    certificate_authority_cert_filename: "{{ onadata_mqtt_ca_cert_filename }}"
+    client_key_filename: "{{ onadata_mqtt_client_key_filename }}"
+    client_csr_filename: "{{ onadata_mqtt_client_csr_filename }}"
+    client_cert_filename: "{{ onadata_mqtt_client_cert_filename }}"
+    certificate_expiry_days: "{{ onadata_mqtt_client_cert_expiry_days }}"
+    certificate_attributes: "{{ onadata_mqtt_client_cert_attributes }}"
+    certificates_system_owner: "{{ onadata_system_user }}"
+    certificates_system_group: "{{ onadata_system_group }}"
+  when: onadata_enable_mqtt
+
 - name: Initialize the Django app
   ansible.builtin.include_tasks: init.yml
   when: onadata_run_init_commands
