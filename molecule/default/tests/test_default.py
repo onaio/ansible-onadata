@@ -1,3 +1,4 @@
+import json
 import os
 
 import testinfra.utils.ansible_runner
@@ -88,6 +89,55 @@ def test_custom_template_tracks_configured_remote(host):
     )
     assert marker.content_string.strip() == upstream.stdout.split()[0]
     assert host.file("/home/onadata/app/onadata/libs/custom_template").is_directory
+
+
+def load_settings(host, expression):
+    result = host.run(
+        "cd /home/onadata/app && DJANGO_SETTINGS_MODULE=onadata.preset.local_settings "
+        "/home/onadata/.virtualenvs/onadata/bin/python -c "
+        "\"import json; from django.conf import settings; "
+        f"print(json.dumps({expression}, default=str))\""
+    )
+    assert result.rc == 0, result.stderr
+    return result.stdout.strip()
+
+
+def test_settings_keep_the_app_middleware(host):
+    middleware = json.loads(load_settings(host, "list(settings.MIDDLEWARE)"))
+
+    assert middleware[0] == "corsheaders.middleware.CorsMiddleware"
+    for name in (
+        "django.middleware.security.SecurityMiddleware",
+        "onadata.libs.profiling.sql.SqlTimingMiddleware",
+        "django_otp.middleware.OTPMiddleware",
+        "onadata.libs.utils.middleware.ActivityTrackingMiddleware",
+        "csp.middleware.CSPMiddleware",
+    ):
+        assert middleware.count(name) == 1, name
+    session = middleware.index("django.contrib.sessions.middleware.SessionMiddleware")
+    assert session < middleware.index("django.middleware.common.CommonMiddleware")
+    assert session < middleware.index("django.middleware.csrf.CsrfViewMiddleware")
+
+
+def test_settings_send_a_report_only_csp(host):
+    policy = json.loads(load_settings(host, "settings.CONTENT_SECURITY_POLICY_REPORT_ONLY"))
+    assert policy["DIRECTIVES"]["default-src"] == ["'self'"]
+    assert "data:" in policy["DIRECTIVES"]["img-src"]
+    assert load_settings(host, "getattr(settings, 'CONTENT_SECURITY_POLICY', None)") == "null"
+
+
+def test_settings_keep_the_csrf_token_in_a_cookie(host):
+    assert load_settings(host, "settings.CSRF_USE_SESSIONS") == "false"
+    assert load_settings(host, "settings.CSRF_COOKIE_SECURE") == "true"
+
+
+def test_settings_send_no_opener_policy_by_default(host):
+    assert load_settings(host, "settings.SECURE_CROSS_ORIGIN_OPENER_POLICY") == "null"
+
+
+def test_settings_use_celery_5_names(host):
+    assert load_settings(host, "settings.CELERY_WORKER_MAX_TASKS_PER_CHILD") == "100"
+    assert load_settings(host, "hasattr(settings, 'RAVEN_CONFIG')") == "false"
 
 
 def test_virtualenv_recreated_for_new_python(host):
