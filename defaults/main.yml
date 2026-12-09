@@ -349,6 +349,8 @@ onadata_api_disable_digest_auth: false
 onadata_unmanaged_git_key: true
 # Check runs skip the template lookup when it needs the managed key, which
 # they never write. Set to false when the host has its own key.
+# A full commit SHA is used as given: git ls-remote only resolves branch and tag names.
+onadata_template_version_is_sha: "{{ onadata_custom_template_version | default('') is match('^[0-9a-f]{40}$') }}"
 onadata_template_uses_managed_key: >-
   {{ not onadata_unmanaged_git_key
      and not onadata_custom_template_git_url.startswith('https://')
