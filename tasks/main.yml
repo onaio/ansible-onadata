@@ -1,4 +1,16 @@
 ---
+- name: Check the OIDC provider settings
+  ansible.builtin.assert:
+    that:
+      - onadata_oidc_rsa_private_key is search('PRIVATE KEY')
+      - onadata_oidc_iss_endpoint | length > 0
+    fail_msg: onadata_oidc_provider_enabled needs onadata_oidc_rsa_private_key (PEM) and onadata_oidc_iss_endpoint
+    quiet: true
+  no_log: true
+  when: onadata_oidc_provider_enabled
+  tags:
+    - always
+
 - name: Keep the system CA certificate store at the latest release  # noqa package-latest
   become: true
   ansible.builtin.apt:

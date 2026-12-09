@@ -1,5 +1,6 @@
 import json
 import os
+import shlex
 
 import testinfra.utils.ansible_runner
 
@@ -147,3 +148,56 @@ def test_virtualenv_recreated_for_new_python(host):
         f"{venv}/bin/python -c 'import sys; print(\"%d.%d\" % sys.version_info[:2])'"
     )
     assert version == "3.13"
+
+
+OIDC_CHECK = """
+import json
+from types import SimpleNamespace
+from django.contrib.auth.models import User
+from django.test import RequestFactory
+from oauth2_provider.views import ConnectDiscoveryInfoView, JwksInfoView
+from onadata.preset import local_settings
+
+factory = RequestFactory()
+discovery = ConnectDiscoveryInfoView.as_view()(
+    factory.get('/o/.well-known/openid-configuration')
+)
+jwks = JwksInfoView.as_view()(factory.get('/o/.well-known/jwks.json'))
+branding = local_settings._auth_branding(factory.get('/', HTTP_HOST='api.example.org'))
+print(json.dumps({
+    'discovery_status': discovery.status_code,
+    'issuer': json.loads(discovery.content)['issuer'],
+    'jwks_keys': len(json.loads(jwks.content)['keys']),
+    'validator': local_settings._OIDCClaimsValidator.__name__,
+    'unverified_email_claim': local_settings._oidc_standard_claims(
+        User(username='alice', email='alice@example.org')
+    )['email_verified'],
+    'verified_email_claim': local_settings._oidc_standard_claims(SimpleNamespace(
+        username='bob', email='bob@example.org', first_name='', last_name='',
+        profile=SimpleNamespace(metadata={'is_email_verified': True}),
+    ))['email_verified'],
+    'branding': branding['AUTH_BRANDING']['app_name'],
+    'context': local_settings._auth_template_context(None)['LOGIN_PAGE_URL'],
+}))
+"""
+
+
+def test_oidc_provider_and_branding_settings(host):
+    result = host.run(
+        "cd /home/onadata/app && runuser -u onadata -- env "
+        "DJANGO_SETTINGS_MODULE=onadata.preset.local_settings "
+        "/home/onadata/.virtualenvs/onadata/bin/python manage.py shell -c "
+        f"{shlex.quote(OIDC_CHECK)}"
+    )
+    assert result.rc == 0, result.stderr
+    checks = json.loads(result.stdout.strip().splitlines()[-1])
+    assert checks == {
+        "discovery_status": 200,
+        "issuer": "https://api.example.org/o",
+        "jwks_keys": 1,
+        "validator": "_OIDCClaimsValidator",
+        "unverified_email_claim": False,
+        "verified_email_claim": True,
+        "branding": "Example",
+        "context": "https://example.org/login",
+    }
