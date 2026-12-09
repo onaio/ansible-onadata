@@ -314,6 +314,9 @@ CACHE_MIXIN_SECONDS = {{ onadata_cache_control_max_age }}
 OAUTH2_PROVIDER_APPLICATION_MODEL = "oauth2_provider.Application"
 
 INSTALLED_APPS = ('readonly' ,'django.forms',) + INSTALLED_APPS
+{% if onadata_enable_admin | bool %}
+INSTALLED_APPS += ('django.contrib.admin',)
+{% endif %}
 FORM_RENDERER = u'django.forms.renderers.TemplatesSetting'
 APPS_DIR = True
 

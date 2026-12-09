@@ -355,6 +355,7 @@ onadata_template_uses_managed_key: >-
   {{ not onadata_unmanaged_git_key
      and not onadata_custom_template_git_url.startswith('https://')
      and (onadata_git_key_content is not none or onadata_git_key_ssh_file is not none) }}
+onadata_enable_admin: false
 onadata_csp_img_src: []
 onadata_csp_script_src: []
 onadata_csp_style_src: []
