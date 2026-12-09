@@ -447,7 +447,7 @@ sentry_sdk.init(
     traces_sample_rate=0.001,
     send_default_pii=False,
     release='{{ onadata_version }}',
-    environment='{{ onadata_s3_bucket }}'
+    environment='{{ onadata_sentry_environment }}'
 )
 
 LOGGING = {

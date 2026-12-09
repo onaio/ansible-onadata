@@ -274,6 +274,7 @@ onadata_include_tableau: false
 
 # Sentry Support
 onadata_sentry_dsn: ""
+onadata_sentry_environment: "{{ onadata_s3_bucket }}"
 
 # MQTT Support
 onadata_enable_mqtt: false
