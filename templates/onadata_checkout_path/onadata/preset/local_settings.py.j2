@@ -115,8 +115,8 @@ OAUTH2_PROVIDER['AUTHORIZATION_CODE_EXPIRE_SECONDS'] = 600
 OAUTH2_PROVIDER['PKCE_REQUIRED'] = {{ onadata_oauth2_pkce_required }}
 CELERY_BROKER_URL = '{{ onadata_celery_broker_url }}'
 CELERY_RESULT_BACKEND = "{{ onadata_celery_result_backend }}"
-{% if celery_task_time_limit is defined %}
-CELERYD_TIME_LIMIT = "{{ onadata_celery_task_time_limit }}"
+{% if onadata_celery_task_time_limit %}
+CELERY_TASK_TIME_LIMIT = {{ onadata_celery_task_time_limit | int }}
 {% endif %}
 {% if celery_worker_max_tasks is defined %}
 CELERYD_MAX_TASKS_PER_CHILD = "{{ onadata_celery_worker_max_tasks }}"
@@ -628,7 +628,7 @@ OPENID_CONNECT_AUTH_SERVERS = {
         {% for detail_name, detail_value in authserver_details.items() %}
         "{{ detail_name }}": {{ detail_value }},
         {% endfor %}
-    }
+    },
 {% endfor %}
 }
 {% endif %}
@@ -642,6 +642,9 @@ ODK_TOKEN_FERNET_KEY = '{{ onadata_odk_token_fernet_key }}'
 ORG_ON_CREATE_IS_ACTIVE = {{ onadata_org_on_create_is_active }}
 USE_X_FORWARDED_HOST = {{ onadata_use_x_forwarded_host }}
 USE_X_FORWARDED_PORT = {{ onadata_use_x_forwarded_port }}
+{% if onadata_secure_proxy_ssl_header %}
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+{% endif %}
 CSRF_TRUSTED_ORIGINS = [
 {% for origin in onadata_csrf_trusted_origins %}
     '{{ origin }}',

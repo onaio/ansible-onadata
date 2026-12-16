@@ -1,3 +1,4 @@
+import json
 import os
 
 import testinfra.utils.ansible_runner
@@ -97,3 +98,29 @@ def test_virtualenv_recreated_for_new_python(host):
         f"{venv}/bin/python -c 'import sys; print(\"%d.%d\" % sys.version_info[:2])'"
     )
     assert version == "3.13"
+
+
+def test_rendered_settings(host):
+    # Needs converge.yml's time limit, proxy header and two OIDC servers.
+    script = (
+        "import json, django; django.setup()\n"
+        "from django.conf import settings\n"
+        "from onadata.celeryapp import app\n"
+        "print(json.dumps({\n"
+        "    'task_time_limit': app.conf.task_time_limit,\n"
+        "    'oidc_servers': sorted(settings.OPENID_CONNECT_AUTH_SERVERS),\n"
+        "    'proxy_ssl_header': list(settings.SECURE_PROXY_SSL_HEADER),\n"
+        "}))\n"
+    )
+    result = host.run(
+        "cd /home/onadata/app && "
+        "DJANGO_SETTINGS_MODULE=onadata.preset.local_settings "
+        "/home/onadata/.virtualenvs/onadata/bin/python -B -c %s",
+        script,
+    )
+    assert result.rc == 0, result.stderr
+
+    rendered = json.loads(result.stdout.strip().splitlines()[-1])
+    assert rendered["task_time_limit"] == 3600
+    assert rendered["oidc_servers"] == ["first", "second"]
+    assert rendered["proxy_ssl_header"] == ["HTTP_X_FORWARDED_PROTO", "https"]

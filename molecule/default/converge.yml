@@ -29,6 +29,14 @@
         onadata_enable_celery: true
         onadata_manage_services: true
         onadata_enable_custom_templates: true
+        onadata_celery_task_time_limit: 3600
+        onadata_secure_proxy_ssl_header: true
+        onadata_enable_oidc: true
+        onadata_openid_auth_servers:
+          first:
+            CLIENT_ID: '"first-client"'
+          second:
+            CLIENT_ID: '"second-client"'
         onadata_celeryd_extra_env_vars:
           LC_ALL: en_US.UTF-8
           LANG: en_US.UTF-8
