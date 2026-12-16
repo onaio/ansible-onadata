@@ -97,3 +97,15 @@ def test_virtualenv_recreated_for_new_python(host):
         f"{venv}/bin/python -c 'import sys; print(\"%d.%d\" % sys.version_info[:2])'"
     )
     assert version == "3.13"
+
+
+def test_celery_broker_transport_options_override_the_app(host):
+    # onadata's celeryapp sets visibility_timeout to 10; the setting must win.
+    options = host.check_output(
+        "cd /home/onadata/app && runuser -u onadata -- env "
+        "DJANGO_SETTINGS_MODULE=onadata.preset.local_settings "
+        "/home/onadata/.virtualenvs/onadata/bin/python -c "
+        "'import django; django.setup(); from onadata.celeryapp import app; "
+        "print(app.conf.broker_transport_options)'"
+    )
+    assert options == "{'visibility_timeout': 7200}"

@@ -29,6 +29,8 @@
         onadata_enable_celery: true
         onadata_manage_services: true
         onadata_enable_custom_templates: true
+        onadata_celery_broker_transport_options:
+          visibility_timeout: "7200"
         onadata_celeryd_extra_env_vars:
           LC_ALL: en_US.UTF-8
           LANG: en_US.UTF-8
