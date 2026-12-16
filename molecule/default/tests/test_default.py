@@ -201,3 +201,15 @@ def test_oidc_provider_and_branding_settings(host):
         "branding": "Example",
         "context": "https://example.org/login",
     }
+
+
+def test_celery_broker_transport_options_override_the_app(host):
+    # onadata's celeryapp sets visibility_timeout to 10; the setting must win.
+    options = host.check_output(
+        "cd /home/onadata/app && runuser -u onadata -- env "
+        "DJANGO_SETTINGS_MODULE=onadata.preset.local_settings "
+        "/home/onadata/.virtualenvs/onadata/bin/python -c "
+        "'import django; django.setup(); from onadata.celeryapp import app; "
+        "print(app.conf.broker_transport_options)'"
+    )
+    assert options == "{'visibility_timeout': 7200}"

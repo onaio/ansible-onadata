@@ -110,6 +110,13 @@ OAUTH2_PROVIDER['AUTHORIZATION_CODE_EXPIRE_SECONDS'] = 600
 OAUTH2_PROVIDER['PKCE_REQUIRED'] = {{ onadata_oauth2_pkce_required }}
 CELERY_BROKER_URL = '{{ onadata_celery_broker_url }}'
 CELERY_RESULT_BACKEND = "{{ onadata_celery_result_backend }}"
+{% if onadata_celery_broker_transport_options %}
+CELERY_BROKER_TRANSPORT_OPTIONS = {
+{% for name, value in onadata_celery_broker_transport_options.items() %}
+    "{{ name }}": {{ value }},
+{% endfor %}
+}
+{% endif %}
 {% if celery_task_time_limit is defined %}
 CELERYD_TIME_LIMIT = "{{ onadata_celery_task_time_limit }}"
 {% endif %}

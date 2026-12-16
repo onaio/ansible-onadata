@@ -104,6 +104,11 @@ onadata_celery_task_time_limit: 3600 # 1 hour
 # The maximum number of tasks a worker can execute before it's replaced with a new worker
 # See: https://docs.celeryproject.org/en/latest/userguide/configuration.html#std:setting-worker_max_tasks_per_child
 onadata_celery_worker_max_tasks: 100
+# Celery's broker_transport_options, as raw Python values. onadata's celeryapp
+# sets a 10-second visibility_timeout. On a Redis broker, Redis then delivers a
+# task with a countdown again every 10 seconds until it runs, so set
+# visibility_timeout above the longest countdown, e.g. {visibility_timeout: "7200"}.
+onadata_celery_broker_transport_options: {}
 
 onadata_django_env:
   CPLUS_INCLUDE_PATH: "/usr/include/gdal"
